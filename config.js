@@ -1,0 +1,4 @@
+window.GAME_CONFIG = {
+  SOCKET_URL: "",
+  ROOM_DEFAULT: "ROOM12"
+};
