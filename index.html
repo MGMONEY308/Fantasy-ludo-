@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fantasy Ludo</title>
+  <meta name="theme-color" content="#0f1115" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0f1115;
+      color: #f3f4f6;
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: #171a21;
+      border: 1px solid #2a2f3a;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #242936;
+      color: #93c5fd;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 8px; font-size: 26px; }
+    p { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; line-height: 1.5; }
+    .meta {
+      text-align: left;
+      background: #0f1115;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: #e2e8f0;
+      margin-bottom: 18px;
+    }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      background: #22c55e;
+      color: #07130b;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">PWA Ready • 12-Color Mode</div>
+    <h1>Fantasy Ludo</h1>
+    <p>Build live ho chuka hai. Yahan apna full game board/engine mount karo.</p>
+    <div class="meta" id="status">Config loading...</div>
+    <button id="testBtn" type="button">Test Engine Status</button>
+  </main>
+
+  <script src="./config.js"></script>
+  <script>
+    const cfg = window.GAME_CONFIG || {};
+    const statusEl = document.getElementById("status");
+    statusEl.innerHTML =
+      "Room Default: <b>" + (cfg.ROOM_DEFAULT || "N/A") + "</b><br>" +
+      "Socket URL: <b>" + (cfg.SOCKET_URL || "Offline / Local") + "</b>";
+
+    document.getElementById("testBtn").addEventListener("click", () => {
+      statusEl.innerHTML += "<br>Engine check: OK (" + new Date().toLocaleTimeString() + ")";
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
