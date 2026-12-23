@@ -146,21 +146,20 @@
       window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
     }
 
-    const FALLBACK_COLORS = [
-      { id: "red",     name: "Red",     hex: "#e53935", power: "Crimson +6",   desc: "Kill par +6 steps (extra move nahi)" },
-      { id: "green",   name: "Green",   hex: "#43a047", power: "Iron Guard",   desc: "Kill ke baad wahi goti 1x safe" },
-      { id: "yellow",  name: "Yellow",  hex: "#fdd835", power: "Swap Goti",    desc: "Kisi bhi player ki goti se switch" },
-      { id: "blue",    name: "Blue",    hex: "#1e88e5", power: "Surge +10",    desc: "Kill par +10 steps (extra move nahi)" },
-      { id: "magenta", name: "Magenta", hex: "#d81b60", power: "Stamp Break",  desc: "Stamp/star tile par bhi kill" },
-      { id: "cyan",    name: "Cyan",    hex: "#00acc1", power: "Rush 3",       desc: "3 steps wali gotiyan home push (no extra move)" },
-      { id: "orange",  name: "Orange",  hex: "#fb8c00", power: "Front Strike", desc: "3 steps aage ki goti bhi kill" },
-      { id: "purple",  name: "Purple",  hex: "#8e24aa", power: "Back Snipe",   desc: "20 steps peeche ki 1 goti kill (no extra move)" },
-      { id: "teal",    name: "Teal",    hex: "#00897b", power: "Stamp Anchor", desc: "5 steps wali goti stamp par (kill par no extra move)" },
-      { id: "pink",    name: "Pink",    hex: "#ec407a", power: "Twin Step",    desc: "Kill par 2 gotiyan same roll se aage" },
-      { id: "brown",   name: "Brown",   hex: "#6d4c41", power: "Outbreak",     desc: "Kill par saari gotiyan bahar" },
-      { id: "gray",    name: "Gray",    hex: "#546e7a", power: "Neal 2x",      desc: "2 kills par Neal; hit hone par reset" }
+    const COLORS = [
+      { id: "red",     name: "Red",     hex: "#e53935", power: "Kill +6 Steps",   desc: "Kill par +6 steps (extra move nahi)" },
+      { id: "green",   name: "Green",   hex: "#43a047", power: "1x Safe Goti",    desc: "Kill ke baad wahi goti 1x safe" },
+      { id: "yellow",  name: "Yellow",  hex: "#fdd835", power: "Swap Goti",       desc: "Kill par kisi bhi player ki goti se switch" },
+      { id: "blue",    name: "Blue",    hex: "#1e88e5", power: "Kill +10 Steps",  desc: "Kill par +10 steps (extra move nahi)" },
+      { id: "magenta", name: "Magenta", hex: "#d81b60", power: "Stamp Kill",      desc: "Stamp/star tile wali goti bhi kill" },
+      { id: "cyan",    name: "Cyan",    hex: "#00acc1", power: "3-Step Home",     desc: "3 steps ke andar gotiyan home (no extra move)" },
+      { id: "orange",  name: "Orange",  hex: "#fb8c00", power: "Front 3 Kill",    desc: "3 steps aage ki goti bhi kill" },
+      { id: "purple",  name: "Purple",  hex: "#8e24aa", power: "Back 20 Snipe",   desc: "20 steps peeche 1 kill (no extra move)" },
+      { id: "teal",    name: "Teal",    hex: "#00897b", power: "5-Step Stamp",    desc: "5 steps wali goti stamp par" },
+      { id: "pink",    name: "Pink",    hex: "#ec407a", power: "Dual Move",       desc: "Kill par 2 gotiyan same roll se move" },
+      { id: "brown",   name: "Brown",   hex: "#6d4c41", power: "All Out",         desc: "Kill par sab gotiyan ghar se bahar" },
+      { id: "gray",    name: "Gray",    hex: "#546e7a", power: "Neal 2x",         desc: "2 kills par Neal; hit hone par reset" }
     ];
-    const COLORS = (window.FANTASY_LUDO_CONFIG?.colors?.length) ? window.FANTASY_LUDO_CONFIG.colors : FALLBACK_COLORS;
 
     const STATS_KEY = "fantasy_ludo_profile_v2";
     let profile = { name: "Player 1", mode: "Guest", played: 0, won: 0, lost: 0 };
@@ -224,10 +223,10 @@
     const START_IDX = [0, 13, 26, 39];
     const STAR_IDX = [0, 8, 13, 21, 26, 34, 39, 47];
 
-    let selectedColor = COLORS[2] || COLORS[0];
+    let selectedColor = COLORS[2];
     let players = [], currentTurn = 0, diceValue = 0, waitingMove = false, gameStarted = false, botTimer = null;
-    let pendingMode = null; // "twin" | "swap" | "purple" | null
-    let pendingRoll = 0;
+    let pendingMode = null; // "twin" | "swap" | "purple" | "teal" | null
+    let pendingRoll = 0, pendingToken = 0;
 
     function updatePowerBanner(c) {
       document.getElementById("powerBanner").innerHTML =
@@ -322,11 +321,18 @@
         if (pendingMode === "twin" && p.slot === activePlayer?.slot && pos >= 0 && pos + pendingRoll <= 56) {
           pawn.classList.add("playable");
           pawn.onclick = () => applyPinkTwin(activePlayer, tIdx, pendingRoll);
+        } else if (pendingMode === "teal" && p.slot === activePlayer?.slot && tIdx !== pendingToken && pos >= 0 && pos <= 50) {
+          const baseIdx = toBoardPathIdx(activePlayer, activePlayer.tokens[pendingToken]);
+          const curIdx = toBoardPathIdx(activePlayer, pos);
+          if (Math.min(stepDistance(baseIdx, curIdx), stepDistance(curIdx, baseIdx)) <= 5) {
+            pawn.classList.add("playable");
+            pawn.onclick = () => applyTealStamp(activePlayer, tIdx);
+          }
         } else if (pendingMode === "swap" && p.slot !== activePlayer?.slot && pos >= 0 && pos <= 50) {
           pawn.classList.add("playable");
           pawn.onclick = () => applyYellowSwap(activePlayer, p, tIdx);
         } else if (pendingMode === "purple" && p.slot !== activePlayer?.slot && pos >= 0 && pos <= 50) {
-          const myIdx = toBoardPathIdx(activePlayer, activePlayer.tokens[0] >= 0 ? activePlayer.tokens[0] : 0);
+          const myIdx = toBoardPathIdx(activePlayer, activePlayer.tokens[pendingToken] >= 0 ? activePlayer.tokens[pendingToken] : 0);
           const oIdx = toBoardPathIdx(p, pos);
           if (stepDistance(oIdx, myIdx) <= 20 && !p.safeOnce[tIdx]) {
             pawn.classList.add("playable");
@@ -349,10 +355,10 @@
       return list;
     }
 
-    function sendBackToBase(victim, vIdx) {
+    function damageAndReset(victim, vIdx) {
       victim.tokens[vIdx] = -1;
       victim.safeOnce[vIdx] = false;
-      victim.kills[vIdx] = 0;
+      victim.kills[vIdx] = 0; // Damage hone par Neal counter reset
       victim.neal[vIdx] = false;
     }
 
@@ -402,13 +408,17 @@
         players.forEach(other => {
           if (other.slot === player.slot) return;
           other.tokens.forEach((op, oi) => {
-            if (op < 0 || op > 50 || other.safeOnce[oi]) return;
+            if (op < 0 || op > 50) return;
             const oIdx = toBoardPathIdx(other, op);
             const isExactHit = (oIdx === myIdx) && (!STAR_IDX.includes(myIdx) || allowStampKill);
             const isOrangeFrontHit = allowFrontKill && (!STAR_IDX.includes(oIdx) || allowStampKill) && stepDistance(myIdx, oIdx) <= 3;
 
             if (isExactHit || isOrangeFrontHit) {
-              sendBackToBase(other, oi);
+              if (other.safeOnce[oi]) {
+                other.safeOnce[oi] = false; // 1x safe shield consumed
+                return;
+              }
+              damageAndReset(other, oi);
               killCount += 1;
               player.kills[tokenIdx] += 1;
               if (player.color.id === "gray" && player.kills[tokenIdx] >= 2) {
@@ -421,12 +431,9 @@
 
       if (killCount > 0) {
         extraTurn = true;
-        const powerRes = applyKillPower(player, tokenIdx, roll);
-        if (powerRes.blockExtraTurn) extraTurn = false;
-        if (powerRes.pauseForChoice) {
-          renderBoard(); renderPlayersList();
-          return;
-        }
+        const res = applyKillPower(player, tokenIdx, roll);
+        if (res.blockExtraTurn) extraTurn = false;
+        if (res.pauseForChoice) { renderBoard(); renderPlayersList(); return; }
       }
 
       if (checkWin(player)) return;
@@ -438,18 +445,18 @@
       const id = player.color.id;
       if (id === "red") {
         player.tokens[tokenIdx] = Math.min(56, player.tokens[tokenIdx] + 6);
-        setStatus(`Red Power: +6 extra steps (no extra move)`);
+        setStatus(`Red: +6 extra steps (no extra move)`);
         return { blockExtraTurn: true };
       }
       if (id === "green") {
         player.safeOnce[tokenIdx] = true;
-        setStatus(`Green Power: Goti 1x safe!`);
+        setStatus(`Green: Goti 1x safe!`);
         return { blockExtraTurn: false };
       }
       if (id === "yellow") {
         if (!player.isBot) {
-          pendingMode = "swap"; pendingRoll = roll;
-          setStatus(`Yellow Power: Tap an enemy goti to switch!`);
+          pendingMode = "swap"; pendingToken = tokenIdx; pendingRoll = roll;
+          setStatus(`Yellow: Tap an enemy goti to swap!`);
           return { blockExtraTurn: false, pauseForChoice: true };
         }
         const target = findFirstEnemyOnMain(player);
@@ -457,52 +464,56 @@
           const tmp = player.tokens[tokenIdx];
           player.tokens[tokenIdx] = target.p.tokens[target.oi];
           target.p.tokens[target.oi] = tmp;
+          target.p.kills[target.oi] = 0; target.p.neal[target.oi] = false;
         }
         return { blockExtraTurn: false };
       }
       if (id === "blue") {
         player.tokens[tokenIdx] = Math.min(56, player.tokens[tokenIdx] + 10);
-        setStatus(`Blue Power: +10 extra steps (no extra move)`);
+        setStatus(`Blue: +10 extra steps (no extra move)`);
         return { blockExtraTurn: true };
       }
       if (id === "magenta") {
-        setStatus(`Magenta Power: Stamp kill unlocked!`);
+        setStatus(`Magenta: Stamp kill active!`);
         return { blockExtraTurn: false };
       }
       if (id === "cyan") {
+        const basePos = player.tokens[tokenIdx];
         player.tokens.forEach((pos, i) => {
-          if (pos >= 0 && pos <= 53) player.tokens[i] = Math.min(56, pos + 3);
+          if (pos >= 0 && Math.abs(pos - basePos) <= 3) player.tokens[i] = 56;
         });
-        setStatus(`Cyan Power: Nearby gotiyan +3 toward home (no extra move)`);
+        setStatus(`Cyan: Gotiyan within 3 steps sent home (no extra move)`);
         return { blockExtraTurn: true };
       }
       if (id === "orange") {
-        setStatus(`Orange Power: Front 3-step kill!`);
+        setStatus(`Orange: Front 3-step kill!`);
         return { blockExtraTurn: false };
       }
       if (id === "purple") {
         if (!player.isBot) {
-          pendingMode = "purple"; pendingRoll = roll;
-          setStatus(`Purple Power: Tap enemy goti within 20 steps back (no extra move)`);
+          pendingMode = "purple"; pendingToken = tokenIdx; pendingRoll = roll;
+          setStatus(`Purple: Tap enemy goti within 20 steps back (no extra move)`);
           return { blockExtraTurn: false, pauseForChoice: true };
         }
         const target = findPurpleTarget(player, tokenIdx);
-        if (target) sendBackToBase(target.p, target.oi);
+        if (target) damageAndReset(target.p, target.oi);
         return { blockExtraTurn: true };
       }
       if (id === "teal") {
-        const nearIdx = player.tokens.findIndex((pos, i) => i !== tokenIdx && pos >= 0 && pos <= 50 && Math.abs(pos - player.tokens[tokenIdx]) <= 5);
-        if (nearIdx !== -1) {
-          const star = STAR_IDX[player.slot % STAR_IDX.length];
-          player.tokens[nearIdx] = (star - START_IDX[player.slot] + 52) % 52;
+        if (!player.isBot) {
+          pendingMode = "teal"; pendingToken = tokenIdx; pendingRoll = roll;
+          setStatus(`Teal: Tap own goti within 5 steps to place on Stamp!`);
+          return { blockExtraTurn: false, pauseForChoice: true };
         }
-        setStatus(`Teal Power: Anchor set (no extra move)`);
-        return { blockExtraTurn: true };
+        const star = STAR_IDX[player.slot % STAR_IDX.length];
+        player.tokens[tokenIdx] = (star - START_IDX[player.slot] + 52) % 52;
+        setStatus(`Teal: Placed on Stamp!`);
+        return { blockExtraTurn: false };
       }
       if (id === "pink") {
         if (!player.isBot) {
-          pendingMode = "twin"; pendingRoll = roll;
-          setStatus(`Pink Power: Tap 2nd goti to move ${roll} steps too!`);
+          pendingMode = "twin"; pendingToken = tokenIdx; pendingRoll = roll;
+          setStatus(`Pink: Tap 2nd goti to move ${roll} steps too!`);
           return { blockExtraTurn: false, pauseForChoice: true };
         }
         const second = player.tokens.findIndex((pos, i) => i !== tokenIdx && pos >= 0 && pos + roll <= 56);
@@ -511,11 +522,11 @@
       }
       if (id === "brown") {
         player.tokens = player.tokens.map(pos => (pos === -1 ? 0 : pos));
-        setStatus(`Brown Power: All gotiyan out of base!`);
+        setStatus(`Brown: All gotiyan out of base!`);
         return { blockExtraTurn: false };
       }
       if (id === "gray") {
-        setStatus(`Gray Power: Neal progress updated!`);
+        setStatus(`Gray: Neal progress ${player.kills[tokenIdx]}/2`);
         return { blockExtraTurn: false };
       }
       return { blockExtraTurn: false };
@@ -548,28 +559,34 @@
 
     function applyYellowSwap(player, other, oi) {
       pendingMode = null;
-      const myIdx = player.tokens.findIndex(pos => pos >= 0 && pos <= 50);
-      if (myIdx !== -1) {
-        const tmp = player.tokens[myIdx];
-        player.tokens[myIdx] = other.tokens[oi];
-        other.tokens[oi] = tmp;
-      }
-      setStatus(`Yellow Power: Switched goti with ${other.color.name}!`);
+      const tmp = player.tokens[pendingToken];
+      player.tokens[pendingToken] = other.tokens[oi];
+      other.tokens[oi] = tmp;
+      other.kills[oi] = 0; other.neal[oi] = false;
+      setStatus(`Yellow: Switched goti with ${other.color.name}!`);
       if (checkWin(player)) return;
       renderBoard(); renderPlayersList(); nextTurn(true);
     }
 
     function applyPurpleSnipe(player, other, oi) {
       pendingMode = null;
-      sendBackToBase(other, oi);
-      setStatus(`Purple Power: Killed ${other.color.name} from 20 steps back!`);
+      damageAndReset(other, oi);
+      setStatus(`Purple: Killed ${other.color.name} from 20 steps back (no extra move)!`);
       renderBoard(); renderPlayersList(); nextTurn(false);
+    }
+
+    function applyTealStamp(player, targetIdx) {
+      pendingMode = null;
+      const star = STAR_IDX[player.slot % STAR_IDX.length];
+      player.tokens[targetIdx] = (star - START_IDX[player.slot] + 52) % 52;
+      setStatus(`Teal: Placed goti on Stamp!`);
+      renderBoard(); renderPlayersList(); nextTurn(true);
     }
 
     function applyPinkTwin(player, secondIdx, roll) {
       pendingMode = null;
       player.tokens[secondIdx] = Math.min(56, player.tokens[secondIdx] + roll);
-      setStatus(`Pink Power: Moved 2nd goti +${roll} steps!`);
+      setStatus(`Pink: Moved 2nd goti +${roll} steps!`);
       if (checkWin(player)) return;
       renderBoard(); renderPlayersList(); nextTurn(true);
     }
