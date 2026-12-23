@@ -2,90 +2,608 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fantasy Ludo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <meta name="theme-color" content="#0f1115" />
+  <title>Fantasy Ludo</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #0f1115;
-      color: #f3f4f6;
+      margin: 0; padding: 10px; background: #0f1115; color: #f3f4f6;
       font-family: system-ui, -apple-system, sans-serif;
-      padding: 20px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
     }
-    .card {
-      width: 100%;
-      max-width: 440px;
-      background: #171a21;
-      border: 1px solid #2a2f3a;
-      border-radius: 16px;
-      padding: 24px;
-      text-align: center;
+    .topbar, .lobby, .hud {
+      width: 100%; max-width: 540px; background: #181b22;
+      border: 1px solid #2a2f3a; border-radius: 12px; padding: 10px 12px;
     }
-    .badge {
-      display: inline-block;
-      font-size: 12px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: #242936;
-      color: #93c5fd;
-      margin-bottom: 12px;
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { font-size: 13px; font-weight: 800; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    button, input {
+      border: 0; border-radius: 9px; padding: 8px 11px; font-weight: 700; font-size: 12px;
     }
-    h1 { margin: 0 0 8px; font-size: 26px; }
-    p { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; line-height: 1.5; }
-    .meta {
-      text-align: left;
-      background: #0f1115;
-      border-radius: 12px;
-      padding: 12px 14px;
-      font-size: 13px;
-      color: #e2e8f0;
-      margin-bottom: 18px;
+    button { cursor: pointer; color: #fff; background: #2563eb; }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+    button.secondary { background: #334155; }
+    button.good { background: #16a34a; }
+    button.warn { background: #d97706; }
+    input { width: 105px; background: #0f1115; color: #fff; border: 1px solid #334155; }
+    .lobby-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #cbd5e1; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+    .color-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+    .cbtn { padding: 7px 4px; border-radius: 8px; font-size: 11px; text-transform: capitalize; border: 2px solid transparent; }
+    .cbtn.locked-other { opacity: 0.25; filter: grayscale(80%); }
+    .cbtn.mine { border-color: #fff; }
+    canvas {
+      width: 100%; max-width: 540px; aspect-ratio: 1 / 1;
+      border-radius: 14px; background: #fff; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      touch-action: manipulation;
     }
-    button {
-      width: 100%;
-      border: 0;
-      border-radius: 12px;
-      padding: 13px 16px;
-      font-size: 15px;
-      font-weight: 600;
-      background: #22c55e;
-      color: #07130b;
-      cursor: pointer;
+    .hud { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    .dice-box {
+      width: 54px; height: 54px; border-radius: 12px; background: #fff; color: #111;
+      display: grid; place-items: center; font-size: 26px; font-weight: 900; user-select: none;
     }
+    .toast { font-size: 13px; line-height: 1.35; }
+    .target-banner { border-color: #f59e0b !important; box-shadow: 0 0 0 1px #f59e0b; }
   </style>
 </head>
 <body>
-  <main class="card">
-    <div class="badge">PWA Ready • 12-Color Mode</div>
-    <h1>Fantasy Ludo</h1>
-    <p>Build live ho chuka hai. Yahan apna full game board/engine mount karo.</p>
-    <div class="meta" id="status">Config loading...</div>
-    <button id="testBtn" type="button">Test Engine Status</button>
-  </main>
 
-  <script src="./config.js"></script>
-  <script>
-    const cfg = window.GAME_CONFIG || {};
-    const statusEl = document.getElementById("status");
-    statusEl.innerHTML =
-      "Room Default: <b>" + (cfg.ROOM_DEFAULT || "N/A") + "</b><br>" +
-      "Socket URL: <b>" + (cfg.SOCKET_URL || "Offline / Local") + "</b>";
+  <div class="topbar">
+    <div class="badge" id="phaseBadge">Lobby • Fantasy Ludo</div>
+    <div class="controls">
+      <input id="roomInput" placeholder="ROOM12" maxlength="10" />
+      <button class="secondary" id="onlineBtn">Online: OFF</button>
+      <button class="secondary" id="addBotBtn">Fill Bots</button>
+      <button class="good" id="startBtn">Start</button>
+    </div>
+  </div>
 
-    document.getElementById("testBtn").addEventListener("click", () => {
-      statusEl.innerHTML += "<br>Engine check: OK (" + new Date().toLocaleTimeString() + ")";
-    });
+  <div class="lobby" id="lobbyBox">
+    <div class="lobby-head">
+      <span id="pickHint">P1 color chune (baaki ke liye block hoga)</span>
+      <div style="display:flex;gap:6px;">
+        <button class="secondary" id="soundBtn" style="padding:4px 8px;font-size:11px;">Sound: ON</button>
+        <button class="secondary" id="switchSlotBtn" style="padding:4px 8px;font-size:11px;">Next Slot</button>
+      </div>
+    </div>
+    <div class="color-grid" id="colorGrid"></div>
+  </div>
 
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      });
+  <canvas id="board" width="900" height="900"></canvas>
+
+  <div class="hud" id="hudBox">
+    <div class="toast" id="toast">2+ colors lock karke Start dabayein (ya Fill Bots).</div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <div class="dice-box" id="diceBox">-</div>
+      <button id="rollBtn" disabled>Roll</button>
+    </div>
+  </div>
+
+<script src="./config.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+const PALETTE = {
+  red: "#E53935", green: "#43A047", yellow: "#FDD835", blue: "#1E88E5",
+  magenta: "#D81B60", cyan: "#00ACC1", orange: "#FB8C00", purple: "#8E24AA",
+  teal: "#00897B", pink: "#EC407A", brown: "#6D4C41", gray: "#757575"
+};
+
+const TRACK_52 = [
+  [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+  [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+  [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+  [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+];
+const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+const CORNERS = [
+  { r: 0, c: 0, start: 1,  homeLane: [[7,1],[7,2],[7,3],[7,4],[7,5]], yard: [[2,2],[2,3],[3,2],[3,3]] },
+  { r: 0, c: 9, start: 14, homeLane: [[1,7],[2,7],[3,7],[4,7],[5,7]], yard: [[2,11],[2,12],[3,11],[3,12]] },
+  { r: 9, c: 9, start: 27, homeLane: [[7,13],[7,12],[7,11],[7,10],[7,9]], yard: [[11,11],[11,12],[12,11],[12,12]] },
+  { r: 9, c: 0, start: 40, homeLane: [[13,7],[12,7],[11,7],[10,7],[9,7]], yard: [[11,2],[11,3],[12,2],[12,3]] },
+];
+
+const sfx = (() => {
+  let ctx = null, enabled = true;
+  function tone(freq, dur = 0.08, type = "triangle") {
+    if (!enabled) return;
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = 0.08;
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
+  }
+  return {
+    toggle: () => (enabled = !enabled),
+    isEnabled: () => enabled,
+    hop: () => tone(520, 0.05, "sine"),
+    kill: () => { tone(220, 0.12, "sawtooth"); setTimeout(() => tone(660, 0.12, "triangle"), 90); },
+    win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.14, "triangle"), i * 110))
+  };
+})();
+
+const gameCfg = window.GAME_CONFIG || {};
+
+const state = {
+  mode: "LOBBY",
+  phase: "WAIT_ROLL",
+  slotIdx: 0,
+  turnIdx: 0,
+  dice: null,
+  busy: false,
+  legalMoves: [],
+  targetMode: null,
+  targetCandidates: [],
+  powerSourcePiece: null,
+  takenColors: {},
+  online: false,
+  socket: null,
+  roomCode: gameCfg.ROOM_DEFAULT || "ROOM12",
+  slots: [0,1,2,3].map(i => ({
+    id: `P${i+1}`, name: `Player ${i+1}`, color: null, isBot: false, finished: 0,
+    pieces: [0,1,2,3].map(k => ({
+      id: `P${i+1}_${k}`, slot: i, idx: k, pos: -1, shield: false, kills: 0, isNeal: false
+    }))
+  }))
+};
+
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const TILE = canvas.width / 15;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const toast = m => (document.getElementById("toast").textContent = m);
+const currentSlot = () => state.slots[state.turnIdx];
+const relToAbs = (slotIdx, rel) => (CORNERS[slotIdx].start + rel) % 52;
+
+function renderLobby() {
+  const grid = document.getElementById("colorGrid");
+  const cur = state.slots[state.slotIdx];
+  document.getElementById("pickHint").textContent = `${cur.name} color chune (baaki ke liye block hoga)`;
+  grid.innerHTML = "";
+
+  Object.entries(PALETTE).forEach(([name, hex]) => {
+    const btn = document.createElement("button");
+    btn.className = "cbtn";
+    btn.textContent = name;
+    btn.style.background = hex;
+    if (name === "yellow") btn.style.color = "#111";
+
+    const owner = state.takenColors[name];
+    if (owner !== undefined && owner !== state.slotIdx) {
+      btn.disabled = true; btn.classList.add("locked-other"); btn.textContent = `${name} ×`;
+    } else if (owner === state.slotIdx) btn.classList.add("mine");
+
+    btn.onclick = () => {
+      if (state.mode !== "LOBBY") return;
+      if (state.online && state.socket) {
+        state.socket.emit("lock_color", { room: state.roomCode, slotIdx: state.slotIdx, color: name });
+        return;
+      }
+      if (cur.color) delete state.takenColors[cur.color];
+      cur.color = name; state.takenColors[name] = state.slotIdx;
+      renderLobby(); draw();
+      toast(`${cur.name} ne ${name.toUpperCase()} lock kiya.`);
+    };
+    grid.appendChild(btn);
+  });
+}
+
+function fillBots() {
+  const avail = Object.keys(PALETTE).filter(c => state.takenColors[c] === undefined);
+  state.slots.forEach((s, i) => {
+    if (!s.color && avail.length) {
+      const c = avail.shift();
+      s.color = c; s.isBot = true; state.takenColors[c] = i;
     }
-  </script>
+  });
+  renderLobby(); draw();
+  toast("Bache hue slots par Bots set ho gaye.");
+}
+
+function startGame() {
+  const active = state.slots.filter(s => s.color);
+  if (active.length < 2) return toast("Kam se kam 2 colors lock karein!");
+  state.slots.forEach(s => { if (!s.color) s.isBot = true; });
+  state.mode = "PLAYING"; state.phase = "WAIT_ROLL";
+  state.turnIdx = state.slots.findIndex(s => s.color);
+  document.getElementById("lobbyBox").style.display = "none";
+  syncControls(); draw(); maybeRunBot();
+}
+
+function syncControls() {
+  const p = currentSlot();
+  const hud = document.getElementById("hudBox");
+  hud.classList.toggle("target-banner", state.phase === "PICK_TARGET");
+  const canRoll = state.mode === "PLAYING" && !state.busy && state.phase === "WAIT_ROLL" && !p.isBot;
+  document.getElementById("rollBtn").disabled = !canRoll;
+  document.getElementById("phaseBadge").textContent =
+    state.phase === "PICK_TARGET"
+      ? (state.targetMode === "YELLOW_SWAP" ? "Yellow Power: Swap Goti Chunein" : "Purple Power: 20-Step Sniper Target")
+      : state.mode === "ENDED" ? "Game Over!" : `${p.name} (${(p.color||"bot").toUpperCase()})${p.isBot ? " [BOT]" : ""}`;
+}
+
+function pieceToRC(piece) {
+  const cn = CORNERS[piece.slot];
+  if (piece.pos === -1) { const [r, c] = cn.yard[piece.idx]; return [r + 0.5, c + 0.5]; }
+  if (piece.pos >= 56) return [7.5, 7.5];
+  if (piece.pos >= 51) { const [r, c] = cn.homeLane[piece.pos - 51]; return [r + 0.5, c + 0.5]; }
+  const [r, c] = TRACK_52[relToAbs(piece.slot, piece.pos)];
+  return [r + 0.5, c + 0.5];
+}
+
+function computeLegalMoves(slot, dice) {
+  const moves = [];
+  for (const pc of slot.pieces) {
+    if (pc.pos === 56) continue;
+    if (pc.pos === -1) { if (dice === 6) moves.push({ piece: pc, path: [0] }); }
+    else if (pc.pos + dice <= 56) {
+      const path = [];
+      for (let s = pc.pos + 1; s <= pc.pos + dice; s++) path.push(s);
+      moves.push({ piece: pc, path });
+    }
+  }
+  return moves;
+}
+
+async function rollDice() {
+  if (state.busy || state.phase !== "WAIT_ROLL") return;
+  state.busy = true; syncControls();
+
+  const dice = Math.floor(Math.random() * 6) + 1;
+  state.dice = dice;
+  document.getElementById("diceBox").textContent = dice;
+
+  const slot = currentSlot();
+  const moves = computeLegalMoves(slot, dice);
+  state.legalMoves = moves;
+
+  if (!moves.length) {
+    toast(`${slot.name} rolled ${dice} — koi valid move nahi.`);
+    await sleep(420);
+    advanceTurn(false);
+    return;
+  }
+
+  state.phase = "WAIT_MOVE"; state.busy = false; syncControls(); draw();
+  toast(`${slot.name} rolled ${dice} — chess goti tap karein.`);
+
+  if (slot.isBot) {
+    await sleep(380);
+    executeMove(pickBotMove(slot, moves));
+  }
+}
+
+function pickBotMove(slot, moves) {
+  let best = moves[0], bestScore = -1e9;
+  for (const m of moves) {
+    const dest = m.path[m.path.length - 1];
+    let score = dest + (dest === 56 ? 90 : 0) + (m.path.length === 1 && m.path[0] === 0 ? 35 : 0);
+    if (dest < 51) {
+      const absDest = relToAbs(slot.slot, dest);
+      if (!SAFE_INDICES.has(absDest)) {
+        const hit = state.slots.some(o => o.slot !== slot.slot && o.pieces.some(op => op.pos >= 0 && op.pos < 51 && relToAbs(o.slot, op.pos) === absDest && !op.shield));
+        if (hit) score += 140;
+      }
+    }
+    if (score > bestScore) { bestScore = score; best = m; }
+  }
+  return best;
+}
+
+function getYellowSwapCandidates(sourceSlot, sourcePiece) {
+  const list = [];
+  for (const s of state.slots) {
+    if (!s.color || s.slot === sourceSlot.slot) continue;
+    for (const p of s.pieces) {
+      if (p.pos >= 0 && p.pos < 51 && !SAFE_INDICES.has(relToAbs(s.slot, p.pos))) {
+        list.push({ slot: s, piece: p });
+      }
+    }
+  }
+  return list;
+}
+
+function getPurpleSniperCandidates(sourceSlot, sourcePiece) {
+  const srcAbs = relToAbs(sourceSlot.slot, sourcePiece.pos);
+  const list = [];
+  for (const s of state.slots) {
+    if (!s.color || s.slot === sourceSlot.slot) continue;
+    for (const p of s.pieces) {
+      if (p.pos >= 0 && p.pos < 51 && !p.shield) {
+        const pAbs = relToAbs(s.slot, p.pos);
+        const distBehind = (srcAbs - pAbs + 52) % 52;
+        if (distBehind > 0 && distBehind <= 20 && !SAFE_INDICES.has(pAbs)) {
+          list.push({ slot: s, piece: p });
+        }
+      }
+    }
+  }
+  return list;
+}
+
+async function executeMove(move) {
+  if (state.busy) return;
+  state.busy = true; state.legalMoves = []; syncControls();
+
+  const slot = currentSlot();
+  const pc = move.piece;
+
+  for (const stepPos of move.path) {
+    pc.pos = stepPos;
+    sfx.hop();
+    draw();
+    await sleep(75);
+  }
+  if (pc.pos === 56) slot.finished += 1;
+
+  let extraTurn = state.dice === 6;
+  let pendingTarget = null;
+
+  if (pc.pos >= 0 && pc.pos < 51) {
+    const absPos = relToAbs(slot.slot, pc.pos);
+    if (!SAFE_INDICES.has(absPos)) {
+      for (const other of state.slots) {
+        if (other.slot === slot.slot) continue;
+        const victim = other.pieces.find(op => op.pos >= 0 && op.pos < 51 && relToAbs(other.slot, op.pos) === absPos);
+        if (victim) {
+          sfx.kill();
+          const res = resolveAfterKill(slot, pc, other, victim);
+          extraTurn = res.extraMove;
+          pendingTarget = res.targetMode || null;
+          toast(res.msg);
+          break;
+        }
+      }
+    }
+  }
+
+  if (slot.finished >= 4) {
+    sfx.win(); state.mode = "ENDED"; state.busy = false; syncControls(); draw();
+    toast(`🏆 ${slot.name} (${slot.color.toUpperCase()}) jeet gaya!`);
+    return;
+  }
+
+  if (pendingTarget) {
+    const cands = pendingTarget === "YELLOW_SWAP"
+      ? getYellowSwapCandidates(slot, pc)
+      : getPurpleSniperCandidates(slot, pc);
+
+    if (cands.length) {
+      state.targetMode = pendingTarget;
+      state.targetCandidates = cands;
+      state.powerSourcePiece = pc;
+      state.phase = "PICK_TARGET";
+      state.busy = false;
+      syncControls(); draw();
+
+      if (slot.isBot) {
+        await sleep(420);
+        applyTargetSelection(cands[0]);
+      }
+      return;
+    }
+  }
+
+  advanceTurn(extraTurn);
+}
+
+function applyTargetSelection(cand) {
+  const slot = currentSlot();
+  const src = state.powerSourcePiece;
+  if (state.targetMode === "YELLOW_SWAP" && src) {
+    const tmp = src.pos;
+    src.pos = cand.piece.pos;
+    cand.piece.pos = tmp;
+    toast(`Yellow Swap: ${slot.name} ne ${cand.slot.name} ki goti swap kar di!`);
+  } else if (state.targetMode === "PURPLE_SNIPER") {
+    cand.piece.pos = -1;
+    cand.piece.shield = false;
+    toast(`Purple Sniper: ${cand.slot.name} ki goti 20-step range se eliminate!`);
+  }
+  state.targetMode = null; state.targetCandidates = []; state.powerSourcePiece = null;
+  advanceTurn(false);
+}
+
+function resolveAfterKill(killerSlot, killerPiece, victimSlot, victimPiece) {
+  if (victimPiece.shield) { victimPiece.shield = false; return { extraMove: false, msg: "Green Shield ne goti bacha li!" }; }
+  if (victimSlot.color === "gray") { victimPiece.kills = 0; victimPiece.isNeal = false; }
+  victimPiece.pos = -1;
+  killerPiece.kills += 1;
+
+  const c = killerSlot.color;
+  if (c === "red") { killerPiece.pos = Math.min(56, killerPiece.pos + 6); return { extraMove: false, msg: "Red: +6 extra steps (No extra move)" }; }
+  if (c === "blue") { killerPiece.pos = Math.min(56, killerPiece.pos + 10); return { extraMove: false, msg: "Blue: +10 extra steps (No extra move)" }; }
+  if (c === "green") { killerPiece.shield = true; return { extraMove: true, msg: "Green: Goti 1x SAFE!" }; }
+  if (c === "yellow") return { extraMove: true, targetMode: "YELLOW_SWAP", msg: "Yellow: Swap ke liye target goti tap karein!" };
+  if (c === "purple") return { extraMove: false, targetMode: "PURPLE_SNIPER", msg: "Purple: 20-step sniper ke liye target tap karein!" };
+  if (c === "brown") {
+    killerSlot.pieces.forEach(p => { if (p.pos === -1) p.pos = 0; });
+    return { extraMove: true, msg: "Brown: Sabhi gotiyan yard se bahar!" };
+  }
+  if (c === "cyan") {
+    let pulled = 0;
+    killerSlot.pieces.forEach(p => {
+      if (p !== killerPiece && p.pos >= 0 && p.pos !== 56 && Math.abs(p.pos - killerPiece.pos) <= 3) {
+        p.pos = 56; killerSlot.finished += 1; pulled++;
+      }
+    });
+    return { extraMove: false, msg: `Cyan: ${pulled} goti Home! (No extra move)` };
+  }
+  if (c === "gray") {
+    if (killerPiece.kills >= 2) { killerPiece.isNeal = true; return { extraMove: true, msg: "Gray: 2 kills → NEAL!" }; }
+    return { extraMove: true, msg: "Gray: 1/2 kills." };
+  }
+  return { extraMove: true, msg: `${c.toUpperCase()} kill power active!` };
+}
+
+function advanceTurn(extraTurn) {
+  if (!extraTurn) {
+    let next = (state.turnIdx + 1) % 4, guard = 0;
+    while (!state.slots[next].color && guard++ < 4) next = (next + 1) % 4;
+    state.turnIdx = next;
+  }
+  state.phase = "WAIT_ROLL"; state.busy = false; syncControls(); draw(); maybeRunBot();
+}
+
+async function maybeRunBot() {
+  if (state.mode !== "PLAYING") return;
+  const p = currentSlot();
+  if (p.isBot && state.phase === "WAIT_ROLL" && !state.busy) {
+    await sleep(420); rollDice();
+  }
+}
+
+canvas.addEventListener("click", (e) => {
+  if (state.mode !== "PLAYING" || state.busy) return;
+  const rect = canvas.getBoundingClientRect();
+  const c = ((e.clientX - rect.left) / rect.width) * 15;
+  const r = ((e.clientY - rect.top) / rect.height) * 15;
+
+  if (state.phase === "PICK_TARGET") {
+    let best = null, bestD = 1.25;
+    for (const cand of state.targetCandidates) {
+      const [pr, pc] = pieceToRC(cand.piece);
+      const d = Math.hypot(pr - r, pc - c);
+      if (d < bestD) { bestD = d; best = cand; }
+    }
+    if (best) applyTargetSelection(best);
+    return;
+  }
+
+  if (state.phase === "WAIT_MOVE") {
+    let best = null, bestD = 1.2;
+    for (const m of state.legalMoves) {
+      const [pr, pc] = pieceToRC(m.piece);
+      const d = Math.hypot(pr - r, pc - c);
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    if (best) executeMove(best);
+  }
+});
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let r = 0; r < 15; r++) for (let c = 0; c < 15; c++) {
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(c * TILE, r * TILE, TILE, TILE);
+    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1.5; ctx.strokeRect(c * TILE, r * TILE, TILE, TILE);
+  }
+  TRACK_52.forEach(([r, c], i) => {
+    if (SAFE_INDICES.has(i)) {
+      ctx.fillStyle = "#e2e8f0"; ctx.fillRect(c * TILE + 2, r * TILE + 2, TILE - 4, TILE - 4);
+      ctx.fillStyle = "#475569"; ctx.font = `${TILE * 0.55}px sans-serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("★", (c + 0.5) * TILE, (r + 0.55) * TILE);
+    }
+  });
+  CORNERS.forEach((cn, i) => {
+    const slot = state.slots[i];
+    const hex = slot.color ? PALETTE[slot.color] : "#94a3b8";
+    ctx.fillStyle = hex; ctx.fillRect(cn.c * TILE, cn.r * TILE, 6 * TILE, 6 * TILE);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect((cn.c + 1) * TILE, (cn.r + 1) * TILE, 4 * TILE, 4 * TILE);
+    cn.homeLane.forEach(([r, c]) => { ctx.fillStyle = hex; ctx.fillRect(c * TILE + 1, r * TILE + 1, TILE - 2, TILE - 2); });
+    const [sr, sc] = TRACK_52[cn.start];
+    ctx.fillStyle = hex; ctx.fillRect(sc * TILE + 1, sr * TILE + 1, TILE - 2, TILE - 2);
+  });
+  ctx.fillStyle = "#1e293b"; ctx.fillRect(6 * TILE, 6 * TILE, 3 * TILE, 3 * TILE);
+
+  const legalSet = new Set(state.legalMoves.map(m => m.piece.id));
+  const targetSet = new Set(state.targetCandidates.map(t => t.piece.id));
+
+  state.slots.forEach(slot => {
+    if (!slot.color) return;
+    const hex = PALETTE[slot.color];
+    slot.pieces.forEach(pc => {
+      const [r, c] = pieceToRC(pc);
+      const x = c * TILE, y = r * TILE;
+
+      if (legalSet.has(pc.id)) {
+        ctx.strokeStyle = "#16a34a";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(x, y, TILE * 0.43, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (targetSet.has(pc.id)) {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(x, y, TILE * 0.48, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = hex;
+      ctx.beginPath();
+      ctx.arc(x, y, TILE * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (pc.shield) {
+        ctx.strokeStyle = "#22c55e";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, TILE * 0.38, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (pc.isNeal) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${TILE * 0.28}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("N", x, y + 1);
+      }
+    });
+  });
+}
+
+document.getElementById("roomInput").value = state.roomCode;
+document.getElementById("switchSlotBtn").onclick = () => {
+  if (state.mode !== "LOBBY") return;
+  state.slotIdx = (state.slotIdx + 1) % 4;
+  renderLobby();
+};
+document.getElementById("soundBtn").onclick = (e) => {
+  const on = sfx.toggle();
+  e.target.textContent = `Sound: ${on ? "ON" : "OFF"}`;
+};
+document.getElementById("addBotBtn").onclick = fillBots;
+document.getElementById("startBtn").onclick = startGame;
+document.getElementById("rollBtn").onclick = rollDice;
+document.getElementById("onlineBtn").onclick = (e) => {
+  const code = (document.getElementById("roomInput").value || "ROOM12").trim().toUpperCase();
+  state.roomCode = code;
+  if (!gameCfg.SOCKET_URL || typeof io === "undefined") {
+    toast("SOCKET_URL set nahi hai — offline/local mode chal raha hai.");
+    return;
+  }
+  if (!state.online) {
+    state.socket = io(gameCfg.SOCKET_URL, { transports: ["websocket", "polling"] });
+    state.socket.emit("join_room", { room: code });
+    state.online = true;
+    e.target.textContent = "Online: ON";
+    toast(`Room ${code} se connect ho raha hai...`);
+  } else {
+    state.socket.disconnect();
+    state.socket = null;
+    state.online = false;
+    e.target.textContent = "Online: OFF";
+    toast("Offline mode wapas active.");
+  }
+};
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+renderLobby();
+syncControls();
+draw();
+</script>
 </body>
 </html>
