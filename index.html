@@ -44,7 +44,7 @@
     .power-banner {
       margin-top: 8px; background: #0f172a; border: 1px solid #334155;
       border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #fde047;
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
     .board-wrap {
       width: 100%; max-width: 460px; aspect-ratio: 1 / 1; position: relative;
@@ -68,11 +68,13 @@
       border: 1.5px dashed #ffffff; background: rgba(0,0,0,0.22);
     }
     .pawn {
-      width: 76%; height: 76%; border-radius: 50% 50% 42% 42%; border: 2px solid #0f172a;
+      width: 78%; height: 78%; border-radius: 50% 50% 42% 42%; border: 2px solid #0f172a;
       box-shadow: 0 2px 4px rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center;
       cursor: pointer; position: relative; z-index: 3; transition: transform 0.15s ease;
     }
     .pawn.playable { box-shadow: 0 0 0 3px #facc15, 0 0 10px #facc15; transform: scale(1.1); }
+    .pawn.safe-ring { outline: 2px solid #4ade80; }
+    .pawn.neal-ring { outline: 2px solid #f8fafc; box-shadow: 0 0 8px #38bdf8; }
     .pawn::after { content: "♟"; font-size: 13px; line-height: 1; color: #fff; text-shadow: 0 1px 2px #000; }
     .dice-box {
       width: 52px; height: 52px; border-radius: 10px; background: #ffffff; color: #0f172a;
@@ -145,21 +147,20 @@
     }
 
     const FALLBACK_COLORS = [
-      { id: "red",     name: "Red",     hex: "#e53935", power: "Extra Roll",  desc: "Kill ke baad 1 extra roll milta hai" },
-      { id: "green",   name: "Green",   hex: "#43a047", power: "Shield",      desc: "Agle turn tak safe rehta hai" },
-      { id: "yellow",  name: "Yellow",  hex: "#fdd835", power: "Double Move", desc: "Agla roll +2 bonus deta hai" },
-      { id: "blue",    name: "Blue",    hex: "#1e88e5", power: "Freeze",      desc: "Enemy ki agla turn skip hota hai" },
-      { id: "magenta", name: "Magenta", hex: "#d81b60", power: "Warp +3",     desc: "Killer goti 3 kadam aage jump" },
-      { id: "cyan",    name: "Cyan",    hex: "#00acc1", power: "Safe Base",   desc: "Base ki 1 goti free bahar nikal sakti" },
-      { id: "orange",  name: "Orange",  hex: "#fb8c00", power: "Fire Dash",   desc: "Kill par +4 bonus steps" },
-      { id: "purple",  name: "Purple",  hex: "#8e24aa", power: "Swap",        desc: "Kill par bonus turn + shield" },
-      { id: "teal",    name: "Teal",    hex: "#00897b", power: "Steal",       desc: "Enemy ka dice momentum slow" },
-      { id: "pink",    name: "Pink",    hex: "#ec407a", power: "Revive",      desc: "Base mein bachi goti +1 ready" },
-      { id: "brown",   name: "Brown",   hex: "#6d4c41", power: "Fortify",     desc: "Star tile par double safety" },
-      { id: "gray",    name: "Gray",    hex: "#546e7a", power: "Ghost",       desc: "Ek roll mein 1 extra step" }
+      { id: "red",     name: "Red",     hex: "#e53935", power: "Crimson +6",   desc: "Kill par +6 steps (extra move nahi)" },
+      { id: "green",   name: "Green",   hex: "#43a047", power: "Iron Guard",   desc: "Kill ke baad wahi goti 1x safe" },
+      { id: "yellow",  name: "Yellow",  hex: "#fdd835", power: "Swap Goti",    desc: "Kisi bhi player ki goti se switch" },
+      { id: "blue",    name: "Blue",    hex: "#1e88e5", power: "Surge +10",    desc: "Kill par +10 steps (extra move nahi)" },
+      { id: "magenta", name: "Magenta", hex: "#d81b60", power: "Stamp Break",  desc: "Stamp/star tile par bhi kill" },
+      { id: "cyan",    name: "Cyan",    hex: "#00acc1", power: "Rush 3",       desc: "3 steps wali gotiyan home push (no extra move)" },
+      { id: "orange",  name: "Orange",  hex: "#fb8c00", power: "Front Strike", desc: "3 steps aage ki goti bhi kill" },
+      { id: "purple",  name: "Purple",  hex: "#8e24aa", power: "Back Snipe",   desc: "20 steps peeche ki 1 goti kill (no extra move)" },
+      { id: "teal",    name: "Teal",    hex: "#00897b", power: "Stamp Anchor", desc: "5 steps wali goti stamp par (kill par no extra move)" },
+      { id: "pink",    name: "Pink",    hex: "#ec407a", power: "Twin Step",    desc: "Kill par 2 gotiyan same roll se aage" },
+      { id: "brown",   name: "Brown",   hex: "#6d4c41", power: "Outbreak",     desc: "Kill par saari gotiyan bahar" },
+      { id: "gray",    name: "Gray",    hex: "#546e7a", power: "Neal 2x",      desc: "2 kills par Neal; hit hone par reset" }
     ];
-    const COLORS = (window.FANTASY_LUDO_CONFIG && Array.isArray(window.FANTASY_LUDO_CONFIG.colors) && window.FANTASY_LUDO_CONFIG.colors.length)
-      ? window.FANTASY_LUDO_CONFIG.colors : FALLBACK_COLORS;
+    const COLORS = (window.FANTASY_LUDO_CONFIG?.colors?.length) ? window.FANTASY_LUDO_CONFIG.colors : FALLBACK_COLORS;
 
     const STATS_KEY = "fantasy_ludo_profile_v2";
     let profile = { name: "Player 1", mode: "Guest", played: 0, won: 0, lost: 0 };
@@ -182,11 +183,8 @@
     document.getElementById("loginBtn").onclick = () => {
       const next = prompt("Enter player name (or FB for Facebook UI):", profile.name);
       if (!next) return;
-      if (next.trim().toUpperCase() === "FB") {
-        profile.name = "FB_Player"; profile.mode = "Facebook (UI)";
-      } else {
-        profile.name = next.trim().slice(0, 16) || profile.name; profile.mode = "Guest";
-      }
+      if (next.trim().toUpperCase() === "FB") { profile.name = "FB_Player"; profile.mode = "Facebook (UI)"; }
+      else { profile.name = next.trim().slice(0, 16) || profile.name; profile.mode = "Guest"; }
       saveProfile();
     };
 
@@ -228,10 +226,12 @@
 
     let selectedColor = COLORS[2] || COLORS[0];
     let players = [], currentTurn = 0, diceValue = 0, waitingMove = false, gameStarted = false, botTimer = null;
+    let pendingMode = null; // "twin" | "swap" | "purple" | null
+    let pendingRoll = 0;
 
     function updatePowerBanner(c) {
       document.getElementById("powerBanner").innerHTML =
-        `<span><b>${c.name} Power:</b> ${c.power} — ${c.desc}</span><span>⚡</span>`;
+        `<span><b>${c.name}:</b> ${c.power} — ${c.desc}</span><span>⚡</span>`;
     }
     function renderPalette() {
       const wrap = document.getElementById("palette"); wrap.innerHTML = "";
@@ -251,8 +251,13 @@
       const chosen = [selectedColor];
       for (const c of COLORS) { if (chosen.length >= 4) break; if (c.id !== selectedColor.id) chosen.push(c); }
       players = chosen.map((c, idx) => ({
-        slot: idx, color: c, isBot: idx !== 0, shield: false, skipNext: false, tokens: [-1, -1, -1, -1]
+        slot: idx, color: c, isBot: idx !== 0,
+        tokens: [-1, -1, -1, -1],
+        safeOnce: [false, false, false, false],
+        kills: [0, 0, 0, 0],
+        neal: [false, false, false, false]
       }));
+      pendingMode = null;
       renderPlayersList(); renderBoard();
     }
     function renderPlayersList() {
@@ -266,12 +271,16 @@
       });
     }
     function setStatus(msg) { document.getElementById("statusText").textContent = msg; }
+    function toBoardPathIdx(player, pos) { return (START_IDX[player.slot] + pos) % 52; }
+    function stepDistance(fromIdx, toIdx) { return (toIdx - fromIdx + 52) % 52; }
+
     function getTokenCoord(player, tokenIdx) {
       const pos = player.tokens[tokenIdx];
       if (pos === -1) return BASE_COORDS[player.slot][tokenIdx];
-      if (pos >= 0 && pos <= 50) return MAIN_PATH[(START_IDX[player.slot] + pos) % 52];
+      if (pos >= 0 && pos <= 50) return MAIN_PATH[toBoardPathIdx(player, pos)];
       return HOME_LANES[player.slot][Math.min(pos - 51, 5)];
     }
+
     function renderBoard() {
       const board = document.getElementById("board"); board.innerHTML = "";
       const cells = Array.from({ length: 15 }, () => Array(15).fill(null));
@@ -297,69 +306,283 @@
           cells[r][c] = cell; board.appendChild(cell);
         }
       }
+
       const activePlayer = players[currentTurn];
-      const playableList = (waitingMove && activePlayer && !activePlayer.isBot) ? getPlayableTokens(activePlayer, diceValue) : [];
+      const playableList = (waitingMove && activePlayer && !activePlayer.isBot && !pendingMode)
+        ? getPlayableTokens(activePlayer, diceValue) : [];
+
       players.forEach(p => p.tokens.forEach((pos, tIdx) => {
         const [r, c] = getTokenCoord(p, tIdx);
-        const pawn = document.createElement("div"); pawn.className = "pawn"; pawn.style.background = p.color.hex;
-        if (p.slot === activePlayer?.slot && playableList.includes(tIdx)) { pawn.classList.add("playable"); pawn.onclick = () => moveToken(p, tIdx, diceValue); }
+        const pawn = document.createElement("div");
+        pawn.className = "pawn";
+        pawn.style.background = p.color.hex;
+        if (p.safeOnce[tIdx]) pawn.classList.add("safe-ring");
+        if (p.neal[tIdx]) pawn.classList.add("neal-ring");
+
+        if (pendingMode === "twin" && p.slot === activePlayer?.slot && pos >= 0 && pos + pendingRoll <= 56) {
+          pawn.classList.add("playable");
+          pawn.onclick = () => applyPinkTwin(activePlayer, tIdx, pendingRoll);
+        } else if (pendingMode === "swap" && p.slot !== activePlayer?.slot && pos >= 0 && pos <= 50) {
+          pawn.classList.add("playable");
+          pawn.onclick = () => applyYellowSwap(activePlayer, p, tIdx);
+        } else if (pendingMode === "purple" && p.slot !== activePlayer?.slot && pos >= 0 && pos <= 50) {
+          const myIdx = toBoardPathIdx(activePlayer, activePlayer.tokens[0] >= 0 ? activePlayer.tokens[0] : 0);
+          const oIdx = toBoardPathIdx(p, pos);
+          if (stepDistance(oIdx, myIdx) <= 20 && !p.safeOnce[tIdx]) {
+            pawn.classList.add("playable");
+            pawn.onclick = () => applyPurpleSnipe(activePlayer, p, tIdx);
+          }
+        } else if (p.slot === activePlayer?.slot && playableList.includes(tIdx)) {
+          pawn.classList.add("playable");
+          pawn.onclick = () => moveToken(p, tIdx, diceValue);
+        }
         cells[r][c].appendChild(pawn);
       }));
     }
+
     function getPlayableTokens(player, roll) {
       const list = [];
-      player.tokens.forEach((pos, idx) => { if (pos === -1) { if (roll === 6) list.push(idx); } else if (pos + roll <= 56) list.push(idx); });
+      player.tokens.forEach((pos, idx) => {
+        if (pos === -1) { if (roll === 6) list.push(idx); }
+        else if (pos + roll <= 56) list.push(idx);
+      });
       return list;
     }
+
+    function sendBackToBase(victim, vIdx) {
+      victim.tokens[vIdx] = -1;
+      victim.safeOnce[vIdx] = false;
+      victim.kills[vIdx] = 0;
+      victim.neal[vIdx] = false;
+    }
+
     function rollDice() {
-      if (!gameStarted || waitingMove) return;
+      if (!gameStarted || waitingMove || pendingMode) return;
       const p = players[currentTurn];
-      if (p.skipNext) { p.skipNext = false; setStatus(`${p.color.name} skipped (Frozen)!`); nextTurn(false); return; }
-      diceValue = Math.floor(Math.random() * 6) + 1; document.getElementById("diceBox").textContent = diceValue; beep(620);
+      diceValue = Math.floor(Math.random() * 6) + 1;
+      document.getElementById("diceBox").textContent = diceValue;
+      beep(620);
+
       const playable = getPlayableTokens(p, diceValue);
-      if (!playable.length) { setStatus(`${p.color.name} rolled ${diceValue} — no valid move`); setTimeout(() => nextTurn(false), 650); return; }
+      if (!playable.length) {
+        setStatus(`${p.color.name} rolled ${diceValue} — no valid move`);
+        setTimeout(() => nextTurn(false), 650);
+        return;
+      }
+
       if (p.isBot) {
         setStatus(`${p.color.name} (BOT) rolled ${diceValue}...`);
         clearTimeout(botTimer);
-        botTimer = setTimeout(() => { const outMove = playable.find(i => p.tokens[i] === -1); moveToken(p, outMove !== undefined ? outMove : playable[0], diceValue); }, 650);
-      } else { waitingMove = true; setStatus(`You rolled ${diceValue} — tap a glowing pawn!`); renderBoard(); }
+        botTimer = setTimeout(() => {
+          const outMove = playable.find(i => p.tokens[i] === -1);
+          moveToken(p, outMove !== undefined ? outMove : playable[0], diceValue);
+        }, 650);
+      } else {
+        waitingMove = true;
+        setStatus(`You rolled ${diceValue} — tap a glowing pawn!`);
+        renderBoard();
+      }
     }
+
     function moveToken(player, tokenIdx, roll) {
       waitingMove = false;
       const oldPos = player.tokens[tokenIdx];
-      let newPos = oldPos === -1 ? 0 : Math.min(56, oldPos + roll);
-      player.tokens[tokenIdx] = newPos; beep(440);
+      const newPos = oldPos === -1 ? 0 : Math.min(56, oldPos + roll);
+      player.tokens[tokenIdx] = newPos;
+      beep(440);
+
       let extraTurn = (roll === 6);
+      let killCount = 0;
+
       if (newPos >= 0 && newPos <= 50) {
-        const myPathIdx = (START_IDX[player.slot] + newPos) % 52;
-        if (!STAR_IDX.includes(myPathIdx)) {
-          players.forEach(other => {
-            if (other.slot === player.slot || other.shield) return;
-            other.tokens.forEach((op, oi) => {
-              if (op >= 0 && op <= 50 && ((START_IDX[other.slot] + op) % 52) === myPathIdx) {
-                other.tokens[oi] = -1; extraTurn = true; triggerPower(player, other, tokenIdx);
+        const myIdx = toBoardPathIdx(player, newPos);
+        const allowStampKill = player.color.id === "magenta";
+        const allowFrontKill = player.color.id === "orange";
+
+        players.forEach(other => {
+          if (other.slot === player.slot) return;
+          other.tokens.forEach((op, oi) => {
+            if (op < 0 || op > 50 || other.safeOnce[oi]) return;
+            const oIdx = toBoardPathIdx(other, op);
+            const isExactHit = (oIdx === myIdx) && (!STAR_IDX.includes(myIdx) || allowStampKill);
+            const isOrangeFrontHit = allowFrontKill && (!STAR_IDX.includes(oIdx) || allowStampKill) && stepDistance(myIdx, oIdx) <= 3;
+
+            if (isExactHit || isOrangeFrontHit) {
+              sendBackToBase(other, oi);
+              killCount += 1;
+              player.kills[tokenIdx] += 1;
+              if (player.color.id === "gray" && player.kills[tokenIdx] >= 2) {
+                player.neal[tokenIdx] = true;
               }
-            });
+            }
           });
+        });
+      }
+
+      if (killCount > 0) {
+        extraTurn = true;
+        const powerRes = applyKillPower(player, tokenIdx, roll);
+        if (powerRes.blockExtraTurn) extraTurn = false;
+        if (powerRes.pauseForChoice) {
+          renderBoard(); renderPlayersList();
+          return;
         }
       }
-      if (player.tokens.every(t => t === 56)) {
-        gameStarted = false; profile.played += 1;
-        if (player.slot === 0) { profile.won += 1; setStatus(`🎉 YOU WON with ${player.color.name}!`); }
-        else { profile.lost += 1; setStatus(`${player.color.name} (BOT) won the match!`); }
-        saveProfile(); renderBoard(); renderPlayersList(); return;
+
+      if (checkWin(player)) return;
+      renderBoard(); renderPlayersList();
+      nextTurn(extraTurn);
+    }
+
+    function applyKillPower(player, tokenIdx, roll) {
+      const id = player.color.id;
+      if (id === "red") {
+        player.tokens[tokenIdx] = Math.min(56, player.tokens[tokenIdx] + 6);
+        setStatus(`Red Power: +6 extra steps (no extra move)`);
+        return { blockExtraTurn: true };
       }
-      renderBoard(); renderPlayersList(); nextTurn(extraTurn);
+      if (id === "green") {
+        player.safeOnce[tokenIdx] = true;
+        setStatus(`Green Power: Goti 1x safe!`);
+        return { blockExtraTurn: false };
+      }
+      if (id === "yellow") {
+        if (!player.isBot) {
+          pendingMode = "swap"; pendingRoll = roll;
+          setStatus(`Yellow Power: Tap an enemy goti to switch!`);
+          return { blockExtraTurn: false, pauseForChoice: true };
+        }
+        const target = findFirstEnemyOnMain(player);
+        if (target) {
+          const tmp = player.tokens[tokenIdx];
+          player.tokens[tokenIdx] = target.p.tokens[target.oi];
+          target.p.tokens[target.oi] = tmp;
+        }
+        return { blockExtraTurn: false };
+      }
+      if (id === "blue") {
+        player.tokens[tokenIdx] = Math.min(56, player.tokens[tokenIdx] + 10);
+        setStatus(`Blue Power: +10 extra steps (no extra move)`);
+        return { blockExtraTurn: true };
+      }
+      if (id === "magenta") {
+        setStatus(`Magenta Power: Stamp kill unlocked!`);
+        return { blockExtraTurn: false };
+      }
+      if (id === "cyan") {
+        player.tokens.forEach((pos, i) => {
+          if (pos >= 0 && pos <= 53) player.tokens[i] = Math.min(56, pos + 3);
+        });
+        setStatus(`Cyan Power: Nearby gotiyan +3 toward home (no extra move)`);
+        return { blockExtraTurn: true };
+      }
+      if (id === "orange") {
+        setStatus(`Orange Power: Front 3-step kill!`);
+        return { blockExtraTurn: false };
+      }
+      if (id === "purple") {
+        if (!player.isBot) {
+          pendingMode = "purple"; pendingRoll = roll;
+          setStatus(`Purple Power: Tap enemy goti within 20 steps back (no extra move)`);
+          return { blockExtraTurn: false, pauseForChoice: true };
+        }
+        const target = findPurpleTarget(player, tokenIdx);
+        if (target) sendBackToBase(target.p, target.oi);
+        return { blockExtraTurn: true };
+      }
+      if (id === "teal") {
+        const nearIdx = player.tokens.findIndex((pos, i) => i !== tokenIdx && pos >= 0 && pos <= 50 && Math.abs(pos - player.tokens[tokenIdx]) <= 5);
+        if (nearIdx !== -1) {
+          const star = STAR_IDX[player.slot % STAR_IDX.length];
+          player.tokens[nearIdx] = (star - START_IDX[player.slot] + 52) % 52;
+        }
+        setStatus(`Teal Power: Anchor set (no extra move)`);
+        return { blockExtraTurn: true };
+      }
+      if (id === "pink") {
+        if (!player.isBot) {
+          pendingMode = "twin"; pendingRoll = roll;
+          setStatus(`Pink Power: Tap 2nd goti to move ${roll} steps too!`);
+          return { blockExtraTurn: false, pauseForChoice: true };
+        }
+        const second = player.tokens.findIndex((pos, i) => i !== tokenIdx && pos >= 0 && pos + roll <= 56);
+        if (second !== -1) player.tokens[second] += roll;
+        return { blockExtraTurn: false };
+      }
+      if (id === "brown") {
+        player.tokens = player.tokens.map(pos => (pos === -1 ? 0 : pos));
+        setStatus(`Brown Power: All gotiyan out of base!`);
+        return { blockExtraTurn: false };
+      }
+      if (id === "gray") {
+        setStatus(`Gray Power: Neal progress updated!`);
+        return { blockExtraTurn: false };
+      }
+      return { blockExtraTurn: false };
     }
-    function triggerPower(killer, victim, tokenIdx) {
-      const pName = killer.color.power;
-      setStatus(`⚡ ${killer.color.name} used ${pName} on ${victim.color.name}!`);
-      if (pName === "Shield") killer.shield = true;
-      if (pName === "Freeze") victim.skipNext = true;
-      if (pName === "Warp +3") killer.tokens[tokenIdx] = Math.min(50, killer.tokens[tokenIdx] + 3);
-      if (pName === "Fire Dash") killer.tokens[tokenIdx] = Math.min(50, killer.tokens[tokenIdx] + 4);
-      beep(880);
+
+    function findFirstEnemyOnMain(player) {
+      for (const p of players) {
+        if (p.slot === player.slot) continue;
+        for (let oi = 0; oi < 4; oi++) {
+          if (p.tokens[oi] >= 0 && p.tokens[oi] <= 50) return { p, oi };
+        }
+      }
+      return null;
     }
+
+    function findPurpleTarget(player, tokenIdx) {
+      const myIdx = toBoardPathIdx(player, player.tokens[tokenIdx]);
+      for (const p of players) {
+        if (p.slot === player.slot) continue;
+        for (let oi = 0; oi < 4; oi++) {
+          const pos = p.tokens[oi];
+          if (pos >= 0 && pos <= 50 && !p.safeOnce[oi]) {
+            const oIdx = toBoardPathIdx(p, pos);
+            if (stepDistance(oIdx, myIdx) <= 20) return { p, oi };
+          }
+        }
+      }
+      return null;
+    }
+
+    function applyYellowSwap(player, other, oi) {
+      pendingMode = null;
+      const myIdx = player.tokens.findIndex(pos => pos >= 0 && pos <= 50);
+      if (myIdx !== -1) {
+        const tmp = player.tokens[myIdx];
+        player.tokens[myIdx] = other.tokens[oi];
+        other.tokens[oi] = tmp;
+      }
+      setStatus(`Yellow Power: Switched goti with ${other.color.name}!`);
+      if (checkWin(player)) return;
+      renderBoard(); renderPlayersList(); nextTurn(true);
+    }
+
+    function applyPurpleSnipe(player, other, oi) {
+      pendingMode = null;
+      sendBackToBase(other, oi);
+      setStatus(`Purple Power: Killed ${other.color.name} from 20 steps back!`);
+      renderBoard(); renderPlayersList(); nextTurn(false);
+    }
+
+    function applyPinkTwin(player, secondIdx, roll) {
+      pendingMode = null;
+      player.tokens[secondIdx] = Math.min(56, player.tokens[secondIdx] + roll);
+      setStatus(`Pink Power: Moved 2nd goti +${roll} steps!`);
+      if (checkWin(player)) return;
+      renderBoard(); renderPlayersList(); nextTurn(true);
+    }
+
+    function checkWin(player) {
+      if (!player.tokens.every(t => t === 56)) return false;
+      gameStarted = false; profile.played += 1;
+      if (player.slot === 0) { profile.won += 1; setStatus(`🎉 YOU WON with ${player.color.name}!`); }
+      else { profile.lost += 1; setStatus(`${player.color.name} (BOT) won the match!`); }
+      saveProfile(); renderBoard(); renderPlayersList();
+      return true;
+    }
+
     function nextTurn(extraTurn) {
       if (!gameStarted) return;
       if (!extraTurn) currentTurn = (currentTurn + 1) % players.length;
@@ -373,12 +596,12 @@
     document.getElementById("fillBotsBtn").onclick = () => { setupPlayers(); setStatus("4 Players ready! Tap Start Game."); };
     document.getElementById("startBtn").onclick = () => {
       if (players.length < 4) setupPlayers();
-      gameStarted = true; currentTurn = 0; waitingMove = false;
+      gameStarted = true; currentTurn = 0; waitingMove = false; pendingMode = null;
       document.getElementById("turnLabel").textContent = `Turn: ${players[0].color.name} (YOU)`;
       setStatus("Game started! Roll the dice."); renderPlayersList(); renderBoard();
     };
     document.getElementById("resetBtn").onclick = () => {
-      clearTimeout(botTimer); gameStarted = false; waitingMove = false; diceValue = 0;
+      clearTimeout(botTimer); gameStarted = false; waitingMove = false; pendingMode = null; diceValue = 0;
       document.getElementById("diceBox").textContent = "-"; setupPlayers(); setStatus("Game reset. Tap Start Game!");
     };
     document.getElementById("copyRoomBtn").onclick = () => {
@@ -386,9 +609,7 @@
       navigator.clipboard?.writeText(code).catch(() => {}); setStatus("Room code copied: " + code);
     };
 
-    saveProfile();
-    renderPalette();
-    setupPlayers();
+    saveProfile(); renderPalette(); setupPlayers();
   </script>
 </body>
 </html>
