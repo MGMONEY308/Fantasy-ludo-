@@ -1,4 +1,6 @@
 window.GAME_CONFIG = {
   SOCKET_URL: "",
-  ROOM_DEFAULT: "ROOM12"
+  ROOM_DEFAULT: "ROOM12",
+  FB_APP_ID: ""
 };
+window.FANTASY_LUDO_CONFIG = window.GAME_CONFIG;
