@@ -46,10 +46,63 @@
       border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #fde047;
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .board-wrap {
-      width: 100%; max-width: 460px; aspect-ratio: 1 / 1; position: relative;
-      border-radius: 12px; overflow: hidden; border: 2px solid #334155; background: #ffffff;
+
+    /* 2.5D Board Stage */
+    .stage {
+      width: 100%; max-width: 460px; perspective: 950px; position: relative;
     }
+    .board-wrap {
+      width: 100%; aspect-ratio: 1 / 1; position: relative;
+      border-radius: 14px; overflow: hidden; border: 2px solid #475569; background: #ffffff;
+      transform: rotateX(12deg); transform-origin: center bottom;
+      box-shadow: 0 18px 34px rgba(0,0,0,0.55);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .board-wrap.vfx-active {
+      box-shadow: 0 0 0 3px var(--vfx-color, #facc15), 0 18px 42px var(--vfx-color, rgba(250,204,21,0.5));
+    }
+    .board-wrap.vfx-shake {
+      animation: boardShake 0.36s ease;
+    }
+    @keyframes boardShake {
+      0%, 100% { transform: rotateX(12deg) translate(0, 0); }
+      25% { transform: rotateX(12deg) translate(-5px, 2px); }
+      50% { transform: rotateX(12deg) translate(5px, -2px); }
+      75% { transform: rotateX(12deg) translate(-3px, -1px); }
+    }
+
+    /* Shockwave & Slash Layers */
+    .vfx-wave {
+      position: absolute; top: 50%; left: 50%; width: 44px; height: 44px;
+      border-radius: 50%; border: 4px solid var(--vfx-color, #facc15);
+      transform: translate(-50%, -50%) scale(0.2); opacity: 0;
+      pointer-events: none; z-index: 15;
+    }
+    .vfx-wave.ring { animation: waveRing 0.72s ease-out forwards; }
+    .vfx-wave.shield {
+      border-style: dashed; border-width: 5px;
+      animation: shieldPulse 0.85s ease-out forwards;
+    }
+    .vfx-wave.slash {
+      width: 190px; height: 8px; border-radius: 999px; border: none;
+      background: linear-gradient(90deg, transparent, var(--vfx-color, #facc15), #ffffff, transparent);
+      transform: translate(-50%, -50%) rotate(-32deg) scaleX(0.2);
+      animation: slashBeam 0.62s ease-out forwards;
+    }
+    @keyframes waveRing {
+      0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.25); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(4.2); }
+    }
+    @keyframes shieldPulse {
+      0% { opacity: 0.95; transform: translate(-50%, -50%) scale(0.7) rotate(0deg); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(120deg); }
+    }
+    @keyframes slashBeam {
+      0% { opacity: 1; transform: translate(-50%, -50%) rotate(-32deg) scaleX(0.2); }
+      60% { opacity: 1; transform: translate(-50%, -50%) rotate(-32deg) scaleX(1.25); }
+      100% { opacity: 0; transform: translate(-50%, -50%) rotate(-32deg) scaleX(1.5); }
+    }
+
     .board {
       display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr);
       width: 100%; height: 100%;
@@ -69,18 +122,48 @@
     }
     .pawn {
       width: 78%; height: 78%; border-radius: 50% 50% 42% 42%; border: 2px solid #0f172a;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center;
       cursor: pointer; position: relative; z-index: 3; transition: transform 0.15s ease;
     }
-    .pawn.playable { box-shadow: 0 0 0 3px #facc15, 0 0 10px #facc15; transform: scale(1.1); }
+    .pawn.playable { box-shadow: 0 0 0 3px #facc15, 0 0 12px #facc15; transform: scale(1.12); }
     .pawn.safe-ring { outline: 2px solid #4ade80; }
-    .pawn.neal-ring { outline: 2px solid #f8fafc; box-shadow: 0 0 8px #38bdf8; }
+    .pawn.neal-ring { outline: 2px solid #f8fafc; box-shadow: 0 0 10px #38bdf8; }
     .pawn::after { content: "♟"; font-size: 13px; line-height: 1; color: #fff; text-shadow: 0 1px 2px #000; }
-    .dice-box {
-      width: 52px; height: 52px; border-radius: 10px; background: #ffffff; color: #0f172a;
-      font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center;
-      border: 2px solid #334155;
+
+    /* Attack VFX Popup */
+    .vfx-pop {
+      position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) scale(0.8);
+      background: rgba(15,23,42,0.94); color: #ffffff; border: 2px solid var(--vfx-color, #facc15);
+      padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 900;
+      z-index: 20; pointer-events: none; opacity: 0; white-space: nowrap;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.65);
     }
+    .vfx-pop.show { animation: vfxAnim 1.2s ease forwards; }
+    @keyframes vfxAnim {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(0.7); }
+      20% { opacity: 1; transform: translate(-50%, -65%) scale(1.08); }
+      80% { opacity: 1; transform: translate(-50%, -95%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -120%) scale(0.92); }
+    }
+
+    /* Ludo King Style Pip Dice */
+    .dice-box {
+      width: 56px; height: 56px; border-radius: 12px; background: #ffffff;
+      border: 2px solid #334155; padding: 6px;
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      gap: 2px; box-shadow: 0 5px 0 #0f172a, 0 8px 16px rgba(0,0,0,0.45);
+    }
+    .dice-box.rolling { animation: diceSpin 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes diceSpin {
+      0%   { transform: rotate(0deg) scale(1); }
+      35%  { transform: rotate(190deg) scale(1.18) translateY(-6px); }
+      70%  { transform: rotate(330deg) scale(0.94); }
+      100% { transform: rotate(360deg) scale(1); }
+    }
+    .pip { width: 100%; height: 100%; border-radius: 50%; background: transparent; }
+    .pip.on { background: #0f172a; box-shadow: inset 0 1px 2px rgba(255,255,255,0.25); }
+    .dice-box.six-glow .pip.on { background: #dc2626; }
+
     .log-text { font-size: 13px; color: #cbd5e1; flex: 1; }
     .players-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .p-badge {
@@ -130,12 +213,16 @@
     <div class="players-list" id="playersList"></div>
   </div>
 
-  <div class="board-wrap"><div class="board" id="board"></div></div>
+  <div class="stage">
+    <div class="vfx-wave" id="vfxWave"></div>
+    <div class="vfx-pop" id="vfxPop">⚡ POWER</div>
+    <div class="board-wrap" id="boardWrap"><div class="board" id="board"></div></div>
+  </div>
 
   <div class="card">
     <div class="row space">
       <div class="log-text" id="statusText">Tap "Fill Bots" then "Start Game"</div>
-      <div class="dice-box" id="diceBox">-</div>
+      <div class="dice-box" id="diceBox"></div>
       <button id="rollBtn" class="blue" style="padding:12px 16px;">Roll</button>
     </div>
   </div>
@@ -147,19 +234,66 @@
     }
 
     const COLORS = [
-      { id: "red",     name: "Red",     hex: "#e53935", power: "Kill +6 Steps",   desc: "Kill par +6 steps (extra move nahi)" },
-      { id: "green",   name: "Green",   hex: "#43a047", power: "1x Safe Goti",    desc: "Kill ke baad wahi goti 1x safe" },
-      { id: "yellow",  name: "Yellow",  hex: "#fdd835", power: "Swap Goti",       desc: "Kill par kisi bhi player ki goti se switch" },
-      { id: "blue",    name: "Blue",    hex: "#1e88e5", power: "Kill +10 Steps",  desc: "Kill par +10 steps (extra move nahi)" },
-      { id: "magenta", name: "Magenta", hex: "#d81b60", power: "Stamp Kill",      desc: "Stamp/star tile wali goti bhi kill" },
-      { id: "cyan",    name: "Cyan",    hex: "#00acc1", power: "3-Step Home",     desc: "3 steps ke andar gotiyan home (no extra move)" },
-      { id: "orange",  name: "Orange",  hex: "#fb8c00", power: "Front 3 Kill",    desc: "3 steps aage ki goti bhi kill" },
-      { id: "purple",  name: "Purple",  hex: "#8e24aa", power: "Back 20 Snipe",   desc: "20 steps peeche 1 kill (no extra move)" },
-      { id: "teal",    name: "Teal",    hex: "#00897b", power: "5-Step Stamp",    desc: "5 steps wali goti stamp par" },
-      { id: "pink",    name: "Pink",    hex: "#ec407a", power: "Dual Move",       desc: "Kill par 2 gotiyan same roll se move" },
-      { id: "brown",   name: "Brown",   hex: "#6d4c41", power: "All Out",         desc: "Kill par sab gotiyan ghar se bahar" },
-      { id: "gray",    name: "Gray",    hex: "#546e7a", power: "Neal 2x",         desc: "2 kills par Neal; hit hone par reset" }
+      { id: "red",     name: "Red",     hex: "#e53935", power: "Kill +6 Steps",   desc: "Kill par +6 steps (extra move nahi)", vfx: "slash" },
+      { id: "green",   name: "Green",   hex: "#43a047", power: "1x Safe Goti",    desc: "Kill ke baad wahi goti 1x safe", vfx: "shield" },
+      { id: "yellow",  name: "Yellow",  hex: "#fdd835", power: "Swap Goti",       desc: "Kill par kisi bhi player ki goti se switch", vfx: "ring" },
+      { id: "blue",    name: "Blue",    hex: "#1e88e5", power: "Kill +10 Steps",  desc: "Kill par +10 steps (extra move nahi)", vfx: "slash" },
+      { id: "magenta", name: "Magenta", hex: "#d81b60", power: "Stamp Kill",      desc: "Stamp/star tile wali goti bhi kill", vfx: "ring" },
+      { id: "cyan",    name: "Cyan",    hex: "#00acc1", power: "3-Step Home",     desc: "3 steps ke andar gotiyan home (no extra move)", vfx: "ring" },
+      { id: "orange",  name: "Orange",  hex: "#fb8c00", power: "Front 3 Kill",    desc: "3 steps aage ki goti bhi kill", vfx: "slash" },
+      { id: "purple",  name: "Purple",  hex: "#8e24aa", power: "Back 20 Snipe",   desc: "20 steps peeche 1 kill (no extra move)", vfx: "ring" },
+      { id: "teal",    name: "Teal",    hex: "#00897b", power: "5-Step Stamp",    desc: "5 steps wali goti stamp par", vfx: "shield" },
+      { id: "pink",    name: "Pink",    hex: "#ec407a", power: "Dual Move",       desc: "Kill par 2 gotiyan same roll se move", vfx: "ring" },
+      { id: "brown",   name: "Brown",   hex: "#6d4c41", power: "All Out",         desc: "Kill par sab gotiyan ghar se bahar", vfx: "shake" },
+      { id: "gray",    name: "Gray",    hex: "#546e7a", power: "Neal 2x",         desc: "2 kills par Neal; hit hone par reset", vfx: "shield" }
     ];
+
+    const PIP_MAP = {
+      1: [4],
+      2: [2, 6],
+      3: [2, 4, 6],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+
+    function renderDicePips(val) {
+      const box = document.getElementById("diceBox");
+      box.innerHTML = "";
+      box.classList.toggle("six-glow", val === 6);
+      const active = PIP_MAP[val] || [];
+      for (let i = 0; i < 9; i++) {
+        const pip = document.createElement("div");
+        pip.className = "pip" + (active.includes(i) ? " on" : "");
+        box.appendChild(pip);
+      }
+    }
+    renderDicePips(6);
+
+    function showVfx(label, color = "#facc15", mode = "ring") {
+      const pop = document.getElementById("vfxPop");
+      const wave = document.getElementById("vfxWave");
+      const wrap = document.getElementById("boardWrap");
+
+      document.documentElement.style.setProperty("--vfx-color", color);
+      pop.textContent = label;
+      pop.classList.remove("show");
+      wave.className = "vfx-wave";
+      wrap.classList.remove("vfx-active", "vfx-shake");
+
+      void pop.offsetWidth;
+      pop.classList.add("show");
+      wrap.classList.add("vfx-active");
+
+      if (mode === "shake") wrap.classList.add("vfx-shake");
+      else if (mode === "shield") wave.classList.add("shield");
+      else if (mode === "slash") wave.classList.add("slash");
+      else wave.classList.add("ring");
+
+      setTimeout(() => {
+        wrap.classList.remove("vfx-active", "vfx-shake");
+      }, 650);
+    }
 
     const STATS_KEY = "fantasy_ludo_profile_v2";
     let profile = { name: "Player 1", mode: "Guest", played: 0, won: 0, lost: 0 };
@@ -224,9 +358,9 @@
     const STAR_IDX = [0, 8, 13, 21, 26, 34, 39, 47];
 
     let selectedColor = COLORS[2];
-    let players = [], currentTurn = 0, diceValue = 0, waitingMove = false, gameStarted = false, botTimer = null;
-    let pendingMode = null; // "twin" | "swap" | "purple" | "teal" | null
-    let pendingRoll = 0, pendingToken = 0;
+    let players = [], finishOrder = [], currentTurn = 0, diceValue = 0;
+    let waitingMove = false, isRolling = false, gameStarted = false, botTimer = null;
+    let pendingMode = null, pendingRoll = 0, pendingToken = 0;
 
     function updatePowerBanner(c) {
       document.getElementById("powerBanner").innerHTML =
@@ -249,23 +383,32 @@
     function setupPlayers() {
       const chosen = [selectedColor];
       for (const c of COLORS) { if (chosen.length >= 4) break; if (c.id !== selectedColor.id) chosen.push(c); }
+      finishOrder = [];
       players = chosen.map((c, idx) => ({
         slot: idx, color: c, isBot: idx !== 0,
         tokens: [-1, -1, -1, -1],
         safeOnce: [false, false, false, false],
         kills: [0, 0, 0, 0],
-        neal: [false, false, false, false]
+        neal: [false, false, false, false],
+        finished: false, rank: 0
       }));
       pendingMode = null;
       renderPlayersList(); renderBoard();
+    }
+    function ordinal(n) {
+      if (n === 1) return "1st";
+      if (n === 2) return "2nd";
+      if (n === 3) return "3rd";
+      return n + "th";
     }
     function renderPlayersList() {
       const el = document.getElementById("playersList"); el.innerHTML = "";
       players.forEach((p, i) => {
         const wonCount = p.tokens.filter(t => t === 56).length;
         const span = document.createElement("span");
-        span.className = "p-badge" + (i === currentTurn && gameStarted ? " active" : "");
-        span.textContent = `${p.color.name} [${p.isBot ? "BOT" : "YOU"}] • ${wonCount}/4`;
+        span.className = "p-badge" + (i === currentTurn && gameStarted && !p.finished ? " active" : "");
+        const tag = p.rank > 0 ? ordinal(p.rank) : `${wonCount}/4`;
+        span.textContent = `${p.color.name} [${p.isBot ? "BOT" : "YOU"}] • ${tag}`;
         el.appendChild(span);
       });
     }
@@ -358,36 +501,52 @@
     function damageAndReset(victim, vIdx) {
       victim.tokens[vIdx] = -1;
       victim.safeOnce[vIdx] = false;
-      victim.kills[vIdx] = 0; // Damage hone par Neal counter reset
+      victim.kills[vIdx] = 0;
       victim.neal[vIdx] = false;
     }
 
     function rollDice() {
-      if (!gameStarted || waitingMove || pendingMode) return;
+      if (!gameStarted || waitingMove || pendingMode || isRolling) return;
       const p = players[currentTurn];
-      diceValue = Math.floor(Math.random() * 6) + 1;
-      document.getElementById("diceBox").textContent = diceValue;
-      beep(620);
+      if (!p || p.finished) { nextTurn(false); return; }
 
-      const playable = getPlayableTokens(p, diceValue);
-      if (!playable.length) {
-        setStatus(`${p.color.name} rolled ${diceValue} — no valid move`);
-        setTimeout(() => nextTurn(false), 650);
-        return;
-      }
+      isRolling = true;
+      const box = document.getElementById("diceBox");
+      box.classList.add("rolling");
+      beep(520);
 
-      if (p.isBot) {
-        setStatus(`${p.color.name} (BOT) rolled ${diceValue}...`);
-        clearTimeout(botTimer);
-        botTimer = setTimeout(() => {
-          const outMove = playable.find(i => p.tokens[i] === -1);
-          moveToken(p, outMove !== undefined ? outMove : playable[0], diceValue);
-        }, 650);
-      } else {
-        waitingMove = true;
-        setStatus(`You rolled ${diceValue} — tap a glowing pawn!`);
-        renderBoard();
-      }
+      let ticks = 0;
+      const spinInterval = setInterval(() => {
+        ticks++;
+        renderDicePips(Math.floor(Math.random() * 6) + 1);
+        if (ticks >= 6) {
+          clearInterval(spinInterval);
+          diceValue = Math.floor(Math.random() * 6) + 1;
+          renderDicePips(diceValue);
+          box.classList.remove("rolling");
+          isRolling = false;
+          beep(740);
+
+          const playable = getPlayableTokens(p, diceValue);
+          if (!playable.length) {
+            setStatus(`${p.color.name} rolled ${diceValue} — no valid move`);
+            setTimeout(() => nextTurn(false), 600);
+            return;
+          }
+          if (p.isBot) {
+            setStatus(`${p.color.name} (BOT) rolled ${diceValue}...`);
+            clearTimeout(botTimer);
+            botTimer = setTimeout(() => {
+              const outMove = playable.find(i => p.tokens[i] === -1);
+              moveToken(p, outMove !== undefined ? outMove : playable[0], diceValue);
+            }, 550);
+          } else {
+            waitingMove = true;
+            setStatus(`You rolled ${diceValue} — tap a glowing pawn!`);
+            renderBoard();
+          }
+        }
+      }, 85);
     }
 
     function moveToken(player, tokenIdx, roll) {
@@ -415,7 +574,8 @@
 
             if (isExactHit || isOrangeFrontHit) {
               if (other.safeOnce[oi]) {
-                other.safeOnce[oi] = false; // 1x safe shield consumed
+                other.safeOnce[oi] = false;
+                showVfx("🛡️ 1x SAFE BLOCK", "#4ade80", "shield");
                 return;
               }
               damageAndReset(other, oi);
@@ -423,6 +583,7 @@
               player.kills[tokenIdx] += 1;
               if (player.color.id === "gray" && player.kills[tokenIdx] >= 2) {
                 player.neal[tokenIdx] = true;
+                showVfx("👑 NEAL!", "#e2e8f0", "shield");
               }
             }
           });
@@ -436,24 +597,30 @@
         if (res.pauseForChoice) { renderBoard(); renderPlayersList(); return; }
       }
 
-      if (checkWin(player)) return;
+      const matchEnded = checkWin(player);
       renderBoard(); renderPlayersList();
-      nextTurn(extraTurn);
+      if (!matchEnded) nextTurn(extraTurn);
     }
 
     function applyKillPower(player, tokenIdx, roll) {
       const id = player.color.id;
+      const hex = player.color.hex;
+      const vfx = player.color.vfx || "ring";
+
       if (id === "red") {
         player.tokens[tokenIdx] = Math.min(56, player.tokens[tokenIdx] + 6);
+        showVfx("🔥 +6 STEPS", hex, vfx);
         setStatus(`Red: +6 extra steps (no extra move)`);
         return { blockExtraTurn: true };
       }
       if (id === "green") {
         player.safeOnce[tokenIdx] = true;
+        showVfx("🛡️ 1x SAFE", hex, vfx);
         setStatus(`Green: Goti 1x safe!`);
         return { blockExtraTurn: false };
       }
       if (id === "yellow") {
+        showVfx("🔁 SWAP", hex, vfx);
         if (!player.isBot) {
           pendingMode = "swap"; pendingToken = tokenIdx; pendingRoll = roll;
           setStatus(`Yellow: Tap an enemy goti to swap!`);
@@ -470,10 +637,12 @@
       }
       if (id === "blue") {
         player.tokens[tokenIdx] = Math.min(56, player.tokens[tokenIdx] + 10);
+        showVfx("⚡ +10 STEPS", hex, vfx);
         setStatus(`Blue: +10 extra steps (no extra move)`);
         return { blockExtraTurn: true };
       }
       if (id === "magenta") {
+        showVfx("💥 STAMP KILL", hex, vfx);
         setStatus(`Magenta: Stamp kill active!`);
         return { blockExtraTurn: false };
       }
@@ -482,14 +651,17 @@
         player.tokens.forEach((pos, i) => {
           if (pos >= 0 && Math.abs(pos - basePos) <= 3) player.tokens[i] = 56;
         });
+        showVfx("🏁 3-STEP HOME", hex, vfx);
         setStatus(`Cyan: Gotiyan within 3 steps sent home (no extra move)`);
         return { blockExtraTurn: true };
       }
       if (id === "orange") {
+        showVfx("🗡️ +3 HIT", hex, vfx);
         setStatus(`Orange: Front 3-step kill!`);
         return { blockExtraTurn: false };
       }
       if (id === "purple") {
+        showVfx("🎯 SNIPE 20", hex, vfx);
         if (!player.isBot) {
           pendingMode = "purple"; pendingToken = tokenIdx; pendingRoll = roll;
           setStatus(`Purple: Tap enemy goti within 20 steps back (no extra move)`);
@@ -500,6 +672,7 @@
         return { blockExtraTurn: true };
       }
       if (id === "teal") {
+        showVfx("⚓ ANCHOR", hex, vfx);
         if (!player.isBot) {
           pendingMode = "teal"; pendingToken = tokenIdx; pendingRoll = roll;
           setStatus(`Teal: Tap own goti within 5 steps to place on Stamp!`);
@@ -511,6 +684,7 @@
         return { blockExtraTurn: false };
       }
       if (id === "pink") {
+        showVfx("👯 TWIN MOVE", hex, vfx);
         if (!player.isBot) {
           pendingMode = "twin"; pendingToken = tokenIdx; pendingRoll = roll;
           setStatus(`Pink: Tap 2nd goti to move ${roll} steps too!`);
@@ -522,10 +696,12 @@
       }
       if (id === "brown") {
         player.tokens = player.tokens.map(pos => (pos === -1 ? 0 : pos));
+        showVfx("🌋 ALL OUT", hex, vfx);
         setStatus(`Brown: All gotiyan out of base!`);
         return { blockExtraTurn: false };
       }
       if (id === "gray") {
+        showVfx(`👑 NEAL ${player.kills[tokenIdx]}/2`, hex, vfx);
         setStatus(`Gray: Neal progress ${player.kills[tokenIdx]}/2`);
         return { blockExtraTurn: false };
       }
@@ -564,8 +740,9 @@
       other.tokens[oi] = tmp;
       other.kills[oi] = 0; other.neal[oi] = false;
       setStatus(`Yellow: Switched goti with ${other.color.name}!`);
-      if (checkWin(player)) return;
-      renderBoard(); renderPlayersList(); nextTurn(true);
+      const ended = checkWin(player);
+      renderBoard(); renderPlayersList();
+      if (!ended) nextTurn(true);
     }
 
     function applyPurpleSnipe(player, other, oi) {
@@ -587,26 +764,66 @@
       pendingMode = null;
       player.tokens[secondIdx] = Math.min(56, player.tokens[secondIdx] + roll);
       setStatus(`Pink: Moved 2nd goti +${roll} steps!`);
-      if (checkWin(player)) return;
-      renderBoard(); renderPlayersList(); nextTurn(true);
+      const ended = checkWin(player);
+      renderBoard(); renderPlayersList();
+      if (!ended) nextTurn(true);
     }
 
     function checkWin(player) {
-      if (!player.tokens.every(t => t === 56)) return false;
-      gameStarted = false; profile.played += 1;
-      if (player.slot === 0) { profile.won += 1; setStatus(`🎉 YOU WON with ${player.color.name}!`); }
-      else { profile.lost += 1; setStatus(`${player.color.name} (BOT) won the match!`); }
-      saveProfile(); renderBoard(); renderPlayersList();
-      return true;
+      if (!player.tokens.every(t => t === 56) || player.finished) return false;
+      player.finished = true;
+      finishOrder.push(player.slot);
+      player.rank = finishOrder.length;
+
+      if (player.rank === 1) {
+        profile.played += 1;
+        if (player.slot === 0) {
+          profile.won += 1;
+          showVfx("👑 #1 YOU WON!", "#facc15", "ring");
+          setStatus(`🎉 #1 YOU WON! Game continues for 2nd & 3rd...`);
+        } else {
+          profile.lost += 1;
+          showVfx(`👑 #1 ${player.color.name}`, player.color.hex, "ring");
+          setStatus(`#1 ${player.color.name} (BOT) finished! Game continues...`);
+        }
+        saveProfile();
+      } else {
+        showVfx(`${ordinal(player.rank)} ${player.color.name}`, player.color.hex, "ring");
+        setStatus(`${ordinal(player.rank)} ${player.color.name} finished!`);
+      }
+
+      const remaining = players.filter(p => !p.finished);
+      if (remaining.length <= 1) {
+        if (remaining.length === 1) {
+          remaining[0].finished = true;
+          remaining[0].rank = players.length;
+        }
+        gameStarted = false;
+        setStatus(`Match Over! Final ranks updated.`);
+        return true;
+      }
+      return false;
     }
 
     function nextTurn(extraTurn) {
       if (!gameStarted) return;
-      if (!extraTurn) currentTurn = (currentTurn + 1) % players.length;
+      const cur = players[currentTurn];
+      if (!extraTurn || !cur || cur.finished) {
+        let tries = 0;
+        do {
+          currentTurn = (currentTurn + 1) % players.length;
+          tries++;
+        } while (players[currentTurn].finished && tries <= players.length);
+      }
       const p = players[currentTurn];
+      if (!p || p.finished) {
+        gameStarted = false;
+        setStatus(`Match Over! Final ranks updated.`);
+        return;
+      }
       document.getElementById("turnLabel").textContent = `Turn: ${p.color.name} ${p.isBot ? "(BOT)" : "(YOU)"}`;
       renderPlayersList(); renderBoard();
-      if (p.isBot) { clearTimeout(botTimer); botTimer = setTimeout(rollDice, 700); }
+      if (p.isBot) { clearTimeout(botTimer); botTimer = setTimeout(rollDice, 650); }
     }
 
     document.getElementById("rollBtn").onclick = rollDice;
@@ -618,8 +835,8 @@
       setStatus("Game started! Roll the dice."); renderPlayersList(); renderBoard();
     };
     document.getElementById("resetBtn").onclick = () => {
-      clearTimeout(botTimer); gameStarted = false; waitingMove = false; pendingMode = null; diceValue = 0;
-      document.getElementById("diceBox").textContent = "-"; setupPlayers(); setStatus("Game reset. Tap Start Game!");
+      clearTimeout(botTimer); gameStarted = false; waitingMove = false; pendingMode = null; isRolling = false; diceValue = 0;
+      renderDicePips(6); setupPlayers(); setStatus("Game reset. Tap Start Game!");
     };
     document.getElementById("copyRoomBtn").onclick = () => {
       const code = document.getElementById("roomInput").value;
